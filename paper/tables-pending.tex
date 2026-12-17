@@ -1,0 +1,29 @@
+% Placeholders used until `clausecite report` writes tables.tex from a real run.
+\newif\ifpending\pendingtrue
+\newcommand{\pend}{\textcolor{muted}{--}}
+\newcommand{\nDocs}{100}
+\newcommand{\nPages}{\pend}
+\newcommand{\nPairs}{1{,}200}
+\newcommand{\nLabeled}{\pend}
+\newcommand{\nSpans}{\pend}
+\newcommand{\nMultiPage}{\pend}
+\newcommand{\pagesMedian}{\pend}
+\newcommand{\pagesMax}{40}
+\newcommand{\nModels}{\pend}
+\newcommand{\alContracts}{\pend}
+\newcommand{\alNoText}{\pend}
+\newcommand{\alSpans}{\pend}
+\newcommand{\alExact}{\pend}
+\newcommand{\alAnchors}{\pend}
+\newcommand{\alNone}{\pend}
+\newcommand{\alEligible}{\pend}
+\newcommand{\ResultsTable}{%
+\begin{tabular}{@{}l r c r r r r r@{}}
+\toprule
+\thead{Model} & \thead{Evidence\\F1} & \thead{95\% CI} & \thead{Presence\\F1} & \thead{Verbatim\\quotes} & \thead{Citation\\accuracy} & \thead{Cost per\\contract} & \thead{Median\\latency} \\
+\midrule
+\multicolumn{8}{@{}l}{\itshape\color{muted} Filled in by \code{clausecite report} after the first full run.} \\
+\bottomrule
+\end{tabular}}
+\newcommand{\CategoryTable}{\itshape\color{muted}Filled in by \code{clausecite report} after the first full run.}
+\newcommand{\CostCoords}{}

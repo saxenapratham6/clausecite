@@ -1,0 +1,104 @@
+% report.sty: a clean technical-report style (pdfLaTeX).
+% Body in XCharter, headings and captions in Source Sans Pro, code in Source Code Pro.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{report}[2026/12/17 Technical report style]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{XCharter}
+\RequirePackage[scale=0.92]{sourcecodepro}
+\RequirePackage[scale=0.95]{sourcesanspro}
+\renewcommand{\familydefault}{\rmdefault}
+\RequirePackage[letterpaper,margin=1.05in,top=1in,bottom=1.1in,headsep=18pt]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{tabularx}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec}
+\RequirePackage{fancyhdr}
+\RequirePackage[font={small,sf},labelfont={bf,color=accent},labelsep=period,skip=6pt]{caption}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{listings}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\RequirePackage{amsmath}
+\RequirePackage[hidelinks]{hyperref}
+\RequirePackage[capitalize,nameinlink]{cleveref}
+
+\definecolor{accent}{HTML}{0B4F8A}
+\definecolor{accentlight}{HTML}{E8F0F8}
+\definecolor{ink}{HTML}{1F2933}
+\definecolor{muted}{HTML}{5B6B7B}
+\definecolor{rule}{HTML}{C9D3DD}
+\definecolor{good}{HTML}{1B7F4C}
+\definecolor{bad}{HTML}{B4232C}
+\color{ink}
+\hypersetup{colorlinks=true,linkcolor=accent,citecolor=accent,urlcolor=accent}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\linespread{1.06}
+\setlist{itemsep=0.25em,topsep=0.3em,leftmargin=1.4em}
+
+\newcommand{\sfb}{\sffamily\bfseries}
+\titleformat{\section}{\sfb\Large\color{accent}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\sfb\large\color{ink}}{\thesubsection}{0.7em}{}
+\titleformat{\paragraph}[runin]{\sfb\color{ink}}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{1.5em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.35em}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.6em}
+
+% Header and footer
+\newcommand{\@shorttitle}{}
+\newcommand{\shorttitle}[1]{\renewcommand{\@shorttitle}{#1}}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{{\color{rule}\hrule height\headrulewidth width\headwidth}}
+\fancyhead[L]{\sffamily\footnotesize\color{muted}\@shorttitle}
+\fancyhead[R]{\sffamily\footnotesize\color{muted}Technical report}
+\fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}
+\fancypagestyle{first}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}}
+
+% Title block
+\newcommand{\@kicker}{Technical report}
+\newcommand{\kicker}[1]{\renewcommand{\@kicker}{#1}}
+\newcommand{\@meta}{}
+\newcommand{\meta}[1]{\renewcommand{\@meta}{#1}}
+\renewcommand{\maketitle}{%
+  \thispagestyle{first}%
+  {\color{accent}\rule{\linewidth}{2.2pt}}\par\vspace{0.6em}
+  {\sffamily\small\bfseries\color{accent}\MakeUppercase{\@kicker}}\par\vspace{0.35em}
+  {\sffamily\bfseries\fontsize{21}{25}\selectfont\color{ink}\@title\par}\vspace{0.7em}
+  {\sffamily\normalsize\color{ink}\@author\par}
+  {\sffamily\small\color{muted}\@meta\par}\vspace{0.4em}
+  {\color{rule}\rule{\linewidth}{0.5pt}}\par\vspace{0.6em}}
+
+\renewenvironment{abstract}{\par\small\textsf{\textbf{\color{accent}Abstract}}\quad}{\par\normalsize\vspace{0.3em}}
+
+% Boxes
+\newtcolorbox{keyresults}[1][Key results]{enhanced,breakable,colback=accentlight,colframe=accent,
+  boxrule=0pt,leftrule=3pt,arc=0pt,outer arc=0pt,left=10pt,right=10pt,top=7pt,bottom=7pt,
+  fonttitle=\sfb\small,coltitle=accent,colbacktitle=accentlight,title={\MakeUppercase{#1}},
+  attach title to upper={\par\vspace{2pt}}}
+\newtcolorbox{note}{enhanced,colback=white,colframe=rule,boxrule=0.5pt,arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt}
+
+% Code
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,breaklines=true,
+  frame=single,rulecolor=\color{rule},backgroundcolor=\color{accentlight!45},
+  xleftmargin=4pt,xrightmargin=4pt,framesep=5pt,aboveskip=0.8em,belowskip=0.6em,
+  keywordstyle=\color{accent}\bfseries,showstringspaces=false,commentstyle=\color{muted},stringstyle=\color{good!80!black}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+% Tables
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\thead}[1]{\textsf{\textbf{\small\begin{tabular}[b]{@{}c@{}}#1\end{tabular}}}}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{Q}[1]{>{\raggedleft\arraybackslash}p{#1}}
+% Draft banner, shown while results are pending.
+\newcommand{\draftbanner}[1]{\begin{tcolorbox}[colback=bad!6,colframe=bad,boxrule=0pt,leftrule=3pt,arc=0pt,outer arc=0pt,left=10pt]\sffamily\small\textbf{\color{bad}DRAFT.}\ #1\end{tcolorbox}}
+\endinput

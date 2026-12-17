@@ -1,0 +1,156 @@
+\documentclass[11pt]{article}
+\usepackage{report}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\IfFileExists{tables.tex}{\newif\ifpending\pendingfalse\input{tables.tex}}{\input{tables-pending.tex}}
+
+\title{ClauseCite: Clause Extraction with Checkable Page Citations on Long Contracts}
+\shorttitle{ClauseCite: clause extraction with checkable page citations}
+\author{Pratham Saxena}
+\meta{December 2026 \quad\textbullet\quad Code and harness: \url{https://github.com/saxenapratham6/clausecite}}
+
+\begin{document}
+\maketitle
+
+\ifpending
+\draftbanner{The benchmark, harness and scorer are complete and tested. The tables below fill in from \code{clausecite report} after the first full run; no number in this draft is estimated or invented.}
+\fi
+
+\begin{keyresults}[What ClauseCite measures]
+\begin{itemize}[leftmargin=1.2em,itemsep=0.15em]
+  \item \textbf{\nDocs{} real commercial contracts} of up to \pagesMax{} pages from CUAD, with expert clause labels \emph{mapped to PDF pages}, across 12 clause types (\nPairs{} contract--clause pairs).
+  \item Every model gets the same page-tagged text, the same prompt and the same JSON schema, and must return \textbf{verbatim excerpts with page numbers}.
+  \item Citations are \textbf{checked mechanically} against the PDF text: an excerpt counts only if it appears word for word in the contract, and a citation only if it is on the page the model named. No model grades another model.
+  \item Each model is scored on evidence F1 (with bootstrap 95\% intervals), citation accuracy, cost per contract and latency.
+\end{itemize}
+\end{keyresults}
+
+\begin{abstract}
+Language models are now routinely asked to read long contracts and report what they say about renewal, termination, liability and assignment. In practice the answer is only useful if a reviewer can check it, which means the model must quote the contract and say where the quote is. ClauseCite is a public benchmark for that task. It takes the expert annotations of the Contract Understanding Atticus Dataset (CUAD), maps each labeled span to the PDF pages it occupies, and asks models to extract 12 clause types with verbatim, page-cited evidence. Scoring is fully mechanical: clause detection is scored against CUAD's labels with CUAD's own overlap threshold, and every quote and page number a model returns is checked against the contract text. The harness compares Claude, GPT and open-weight models served through an OpenAI-compatible endpoint under one prompt and one output schema, and records cost, latency, refusals and fallbacks per contract. This report describes the benchmark design, the page alignment and the metrics.
+\end{abstract}
+
+\section{Why citations need their own score}
+
+Clause extraction is one of the most common uses of language models in legal and commercial work: a reviewer wants to know, for each agreement in a portfolio, whether it can be terminated for convenience, how long its renewal term is and whether a change of control needs consent. Accuracy alone does not make such a system usable. A reviewer who has to verify the answer needs a quote and a page, and a model that paraphrases, stitches two sentences together or names the wrong page costs the reviewer more time than it saves.
+
+Existing evaluations measure the two halves separately. CUAD~\cite{cuad} scores span extraction on contract text but has no notion of pages, and was built for extractive models that cannot hallucinate a quote. Work on attributed generation~\cite{alce} scores whether cited passages support an answer, usually with a model as judge. ClauseCite joins the two for long documents: the gold labels come from legal experts, and the citation check is a string match against the source, so the score does not depend on another model's judgment.
+
+\section{Benchmark}
+
+\paragraph{Contracts and labels} CUAD v1~\cite{cuad} contains 510 commercial contracts filed with the U.S.\ Securities and Exchange Commission, annotated by law students and reviewed by lawyers for 41 clause categories, and released under CC BY 4.0. ClauseCite uses 12 categories that decide most commercial questions about a contract and that have clear definitions: Governing Law, Expiration Date, Renewal Term, Notice Period to Terminate Renewal, Termination for Convenience, Change of Control, Anti-Assignment, Exclusivity, Non-Compete, Cap on Liability, Audit Rights and Insurance. Choosing an existing expert-labeled set, rather than labeling new filings with a model, keeps the gold standard independent of every model under test.
+
+\paragraph{Page alignment} CUAD labels are character offsets into a plain-text rendering of each contract, which has no page breaks. ClauseCite extracts the text of each page of the original PDF and finds every labeled span in it. Both sides are normalized the same way (Unicode compatibility form, lower case, letters and digits only), which removes differences in whitespace, hyphenation, ligatures and quotation marks. A span that is not found exactly is located by fixed-length anchors: the span is cut into 32-character pieces, each piece is searched for, and the span is accepted only if at least 60\% of the pieces agree on where it starts (within 200 characters). This fallback is used only to align gold labels; model quotes must match exactly.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}l r@{}}
+\toprule
+\thead{Alignment of CUAD labels to PDF pages} & \thead{Value} \\
+\midrule
+Contracts with a usable text layer & \alContracts \\
+Contracts skipped as scanned (no text layer) & \alNoText \\
+Labeled spans in the 12 categories & \alSpans \\
+\quad found exactly (\%) & \alExact \\
+\quad found by anchors (\%) & \alAnchors \\
+\quad not found (\%) & \alNone \\
+Contracts with every span aligned & \alEligible \\
+\bottomrule
+\end{tabular}
+\caption{Alignment statistics over all of CUAD, written by \code{clausecite data}.}
+\label{tab:align}
+\end{table}
+
+\paragraph{Evaluation split} The test split holds \nDocs{} contracts drawn from those whose every span aligned and that have at most \pagesMax{} pages, ordered by a salted hash of the contract title. The split is fixed by the salt, so anyone can rebuild it, and it does not depend on any model's output.
+
+\section{Task and protocol}
+
+Each contract is given to the model as page-tagged text, \code{<page number="N">} \dots\ \code{</page>}, so every model sees the same input regardless of whether it accepts PDFs. One system prompt defines the 12 categories and asks, for each, whether the clause is present and, if so, for up to three verbatim excerpts of at most about 60 words with the page each starts on. The answer must follow one JSON schema, enforced through each provider's structured-output mode where it exists.
+
+\begin{itemize}
+  \item \textbf{Claude} models run with adaptive thinking at a stated effort level, streamed, through the Anthropic Messages API. Where a model declines a request and the API's server-side fallback answers instead, the run records which model served the answer, and the report counts such answers separately.
+  \item \textbf{GPT and open-weight models} run through the OpenAI Chat Completions interface, with strict JSON-schema output; open models are served from any OpenAI-compatible endpoint.
+  \item \textbf{A keyword baseline} quotes the first sentences that match hand-written patterns for each category. It costs nothing and shows how much of the task is lexical.
+\end{itemize}
+
+A request that fails, is refused, is cut off or returns unparseable output counts as \emph{absent} for every category: the benchmark measures what a user would get, not what the model could have produced.
+
+\section{Metrics}
+
+For contract $d$ and category $c$, let $G_{dc}$ be the set of gold spans and $E_{dc}$ the excerpts the model returned if it marked the clause present ($E_{dc}=\emptyset$ otherwise).
+
+\paragraph{Evidence F1} The main score. A pair is a true positive when $G_{dc}\neq\emptyset$ and some excerpt overlaps some gold span with token Jaccard similarity of at least 0.5, CUAD's own matching threshold~\cite{cuad}:
+\[
+\mathrm{TP}_{dc} = \bigl[\,\exists\, e\in E_{dc},\ g\in G_{dc}:\ J(e,g)\ge 0.5\,\bigr].
+\]
+A pair the model marked present without such a match is a false positive, and a labeled pair without such a match is a false negative. Precision, recall and F1 are pooled over all pairs, and the 95\% interval comes from 1{,}000 bootstrap resamples of contracts~\cite{efron}.
+
+\paragraph{Presence F1} The same, counting only whether the model said the clause is present.
+
+\paragraph{Verbatim rate} The share of returned excerpts that occur word for word, after the normalization above, anywhere in the contract.
+
+\paragraph{Citation accuracy} The share of returned excerpts that occur word for word \emph{and} lie on the page the model cited. This is the property a reviewer relies on, and it is checked against the PDF text, not judged.
+
+\paragraph{Cost and latency} Cost per contract from the token counts each API reports and the provider's list prices, reasoning tokens included; latency is wall-clock time per request.
+
+\section{Results}
+
+\begin{table}[h]
+\centering
+\small
+\ResultsTable
+\caption{Main results on the \nDocs-contract test split, sorted by evidence F1. Scores in percent.}
+\label{tab:main}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\CategoryTable
+\caption{Evidence F1 by category. ``Labeled'' is the number of test contracts with a CUAD label for that category.}
+\label{tab:cat}
+\end{table}
+
+\ifpending\else
+\ifx\CostCoords\empty\else
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+\begin{semilogxaxis}[width=0.8\linewidth,height=6.2cm,xlabel={Cost per contract (USD, log scale)},ylabel={Evidence F1 (\%)},
+  grid=major,grid style={rule},axis line style={muted},tick label style={font=\sffamily\small},label style={font=\sffamily\small},
+  nodes near coords,point meta=explicit symbolic,every node near coord/.style={font=\sffamily\scriptsize,anchor=west}]
+\addplot[only marks,mark=*,color=accent] coordinates {\CostCoords};
+\end{semilogxaxis}
+\end{tikzpicture}
+\caption{Evidence F1 against cost per contract.}
+\label{fig:cost}
+\end{figure}
+\fi
+\fi
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{Text, not images.} All models read the PDF's text layer. Scanned contracts are excluded, and a model that reads page images might do better or worse on tables and layout.
+  \item \textbf{Label coverage.} CUAD's annotators labeled the clauses they found; an unlabeled clause that a model correctly finds counts as a false positive. This lowers every model's precision by a similar amount but can change rankings between close models.
+  \item \textbf{Overlap threshold.} Token Jaccard at 0.5 credits an excerpt that covers half of a long gold span. Citation accuracy, which needs an exact quote, complements it.
+  \item \textbf{Contamination.} CUAD has been public since 2021 and may be in training data. The page-cited output format is new, but familiarity with the contracts could still help.
+  \item \textbf{One prompt.} All models share one prompt, written once and not tuned per model. A model may do better with its own prompting.
+\end{itemize}
+
+\section{Reproducing}
+
+\begin{lstlisting}[language=bash]
+pip install "clausecite[all] @ git+https://github.com/saxenapratham6/clausecite"
+ant auth login                  # or set ANTHROPIC_API_KEY; OPENAI_API_KEY for GPT
+clausecite estimate --models claude-opus-5-5 gpt          # cost before you spend
+clausecite all --models keyword-baseline claude-opus-5-5 gpt
+\end{lstlisting}
+
+\code{clausecite data} downloads CUAD from its Zenodo record, checks its checksum and builds the page-aligned split; contract text is not redistributed. Runs resume after an interruption and stop at an optional spending cap. \code{clausecite report} writes the tables in this report.
+
+\begin{thebibliography}{9}\small
+\bibitem{cuad} D.~Hendrycks, C.~Burns, A.~Chen and S.~Ball. CUAD: An expert-annotated NLP dataset for legal contract review. \emph{NeurIPS Datasets and Benchmarks}, 2021. arXiv:2103.06268.
+\bibitem{alce} T.~Gao, H.~Yen, J.~Yu and D.~Chen. Enabling large language models to generate text with citations. \emph{EMNLP}, 2023. arXiv:2305.14627.
+\bibitem{efron} B.~Efron. Bootstrap methods: another look at the jackknife. \emph{The Annals of Statistics}, 7(1):1--26, 1979.
+\end{thebibliography}
+
+\end{document}
